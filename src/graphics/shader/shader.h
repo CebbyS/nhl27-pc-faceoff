@@ -94,6 +94,17 @@ inline std::atomic<bool> g_shader_native_pkrtz {false};
 [[nodiscard]] inline bool ShaderNativePkrtz() {
 	return g_shader_native_pkrtz.load(std::memory_order_relaxed);
 }
+// Codegen option: V_CVT_PKRTZ_F16_F32 on the other devices as PackHalf2x16 (round to nearest) and a
+// step back where the result is larger than its source: about ten operations for the pair instead of
+// thirty-six (key bit 65536). Same results, except that a NaN keeps neither its sign nor its payload.
+// KYTY_CHECKED_PKRTZ=1 turns it on.
+[[nodiscard]] inline bool ShaderCheckedPkrtz() {
+	static const bool enabled = [] {
+		const char* value = std::getenv("KYTY_CHECKED_PKRTZ");
+		return value != nullptr && value[0] == '1';
+	}();
+	return enabled && !ShaderNativePkrtz();
+}
 // Codegen option: native scalar f16 ops (ShaderNativeFp16) also for SDWA word-select sources
 // (key bit 256). GPU time unchanged in a paused A/B/A; rounds like the guest (the f32 fallback
 // packs its result with PackHalf2x16, which AMD compiles to round-toward-zero).
@@ -148,7 +159,7 @@ inline std::atomic<bool> g_shader_native_pkrtz {false};
 	       (ShaderRobustSpillLoads() ? 512u : 0u) | (ShaderBranchlessFormattedLoads() ? 1024u : 0u) |
 	       (ShaderExecBranches() ? 2048u : 0u) | (ShaderExecBranchMemory() ? 4096u : 0u) |
 	       (ShaderBdaLoadGroups() ? 8192u : 0u) | (ShaderExecBranchContinue() ? 16384u : 0u) |
-	       (ShaderF16LaneViews() ? 32768u : 0u);
+	       (ShaderF16LaneViews() ? 32768u : 0u) | (ShaderCheckedPkrtz() ? 65536u : 0u);
 }
 [[nodiscard]] inline uint32_t ShaderNativeFp16Modes() {
 	return g_shader_native_fp16_modes.load(std::memory_order_relaxed);

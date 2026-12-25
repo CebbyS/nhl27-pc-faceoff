@@ -394,6 +394,32 @@ uint32_t EmitPackFloat2x16Rtz(EmitterState& state, uint32_t arg0, uint32_t arg1)
 		              Binary(state, spv::OpShiftLeftLogical, TypeU32(state), pack_lane(arg1),
 		                     ConstantU32(state, 16)));
 	}
+	if (ShaderCheckedPkrtz()) {
+		// PackHalf2x16 rounds to nearest here. Where the half is larger than its source it was rounded
+		// away from zero (or up to infinity), and the next smaller half is one bit pattern lower. A NaN
+		// compares false and stays the NaN that PackHalf2x16 made.
+		const auto f32x2 = TypeF32Vector(state, 2);
+		const auto u32x2 = TypeU32Vector(state, 2);
+		const auto bool2 = state.builder.Type(spv::OpTypeVector, TypeBool(state), 2u);
+		const auto pair  = state.builder.AllocateId();
+		state.builder.AddFunction(spv::OpCompositeConstruct, f32x2, pair, arg0, arg1);
+		const auto nearest = EmitPackHalf2x16(state, pair);
+		const auto back    = EmitExt(state, f32x2, GLSLstd450UnpackHalf2x16, {nearest});
+		const auto larger  = Binary(state, spv::OpFOrdGreaterThan, bool2,
+		                            EmitExt(state, f32x2, GLSLstd450FAbs, {back}),
+		                            EmitExt(state, f32x2, GLSLstd450FAbs, {pair}));
+		const auto zero    = ConstantU32(state, 0);
+		const auto one     = ConstantU32(state, 1);
+		const auto high    = ConstantU32(state, 0x10000u);
+		const auto steps   = Select(state, u32x2, larger,
+		                            state.builder.Constant(spv::OpConstantComposite, u32x2, one, high),
+		                            state.builder.Constant(spv::OpConstantComposite, u32x2, zero, zero));
+		const auto step = [&](uint32_t lane) {
+			return EmitNative<spv::OpCompositeExtract, IR::Type::U32>(state, steps, lane);
+		};
+		return Binary(state, spv::OpISub, TypeU32(state),
+		              Binary(state, spv::OpISub, TypeU32(state), nearest, step(0u)), step(1u));
+	}
 	return EmitNative<spv::OpBitFieldInsert, IR::Type::U32>(
 	    state, EmitF32ToF16RtzBits(state, arg0), EmitF32ToF16RtzBits(state, arg1),
 	    ConstantU32(state, 16), ConstantU32(state, 16));
