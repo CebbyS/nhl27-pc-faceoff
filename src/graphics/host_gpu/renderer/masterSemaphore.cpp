@@ -117,7 +117,12 @@ void GpuLongWaitReport(uint64_t tick);
 [[gnu::noinline]] static void LongWaitLog(uint64_t tick, uint64_t known, std::chrono::steady_clock::time_point start,
                                           const GraphicContext& graphics, bool gpu_thread) {
 	const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-	if (ms < 100.0) {
+	// KYTY_LONGWAIT_MS=N (test switch): a lower limit, to see the card's work in frames of 40-100 ms.
+	static const double limit = [] {
+		const char* value = std::getenv("KYTY_LONGWAIT_MS");
+		return value != nullptr ? std::max(1.0, std::atof(value)) : 100.0;
+	}();
+	if (ms < limit) {
 		return;
 	}
 	std::printf("NHL27LONGWAIT: ms=%.1f tick=%llu behind=%llu thread=%s used_mb=%llu\n", ms,

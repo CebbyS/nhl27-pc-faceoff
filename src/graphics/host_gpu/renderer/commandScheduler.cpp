@@ -1251,6 +1251,11 @@ void GpuLongWaitReport(uint64_t tick) {
 	if (!g_lwgpu_on || !g_gtrace.available) {
 		return;
 	}
+	// KYTY_LONGWAIT_WORK_MS=N (test switch): the smallest submission that gets its commands printed.
+	static const double min_work = [] {
+		const char* value = std::getenv("KYTY_LONGWAIT_WORK_MS");
+		return value != nullptr ? std::max(0.1, std::atof(value)) : 20.0;
+	}();
 	std::lock_guard lock(g_gtrace.mutex);
 	GpuTracePollLocked();
 	uint64_t      card_now   = 0;
@@ -1265,7 +1270,7 @@ void GpuLongWaitReport(uint64_t tick) {
 			continue;
 		}
 		const double work = entry.done ? ms(GpuTraceSignedDelta(entry.end, entry.begin)) : 0.0;
-		if (tick - t > 7 && work < 20.0) {
+		if (tick - t > 7 && work < min_work) {
 			continue;
 		}
 		const double recorded = static_cast<double>(entry.recorded - now) / 1e6;
@@ -1285,7 +1290,7 @@ void GpuLongWaitReport(uint64_t tick) {
 			std::printf("NHL27LONGWAITGPU: tick=%llu rec=%.1f work=%.1f op=%u (no calibrated clock)\n",
 			            static_cast<unsigned long long>(t), recorded, work, entry.debug_op);
 		}
-		if (g_lwgpu_cmds && work >= 20.0) {
+		if (g_lwgpu_cmds && work >= min_work) {
 			if (entry.cmds == 0) {
 				std::printf("NHL27LONGWAITCMD: tick=%llu cmds=0 skipped=%llu\n", static_cast<unsigned long long>(t),
 				            static_cast<unsigned long long>(g_gtrace.cmd_skipped));
