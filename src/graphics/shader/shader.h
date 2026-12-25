@@ -97,11 +97,11 @@ inline std::atomic<bool> g_shader_native_pkrtz {false};
 // Codegen option: V_CVT_PKRTZ_F16_F32 on the other devices as PackHalf2x16 (round to nearest) and a
 // step back where the result is larger than its source: about ten operations for the pair instead of
 // thirty-six (key bit 65536). Same results, except that a NaN keeps neither its sign nor its payload.
-// KYTY_CHECKED_PKRTZ=1 turns it on.
+// KYTY_CHECKED_PKRTZ=0: the integer conversion.
 [[nodiscard]] inline bool ShaderCheckedPkrtz() {
 	static const bool enabled = [] {
 		const char* value = std::getenv("KYTY_CHECKED_PKRTZ");
-		return value != nullptr && value[0] == '1';
+		return value == nullptr || value[0] != '0';
 	}();
 	return enabled && !ShaderNativePkrtz();
 }

@@ -851,9 +851,9 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics,
 
 	{
 		// Native f16 arithmetic for plain V_PK_{ADD,MUL,FMA,FMAC}_F16: the feature is enabled whenever
-		// the device has it; experiment NativeFp16 (KYTY_NATIVE_FP16=1) selects the codegen.
+		// the device has it; experiment NativeFp16 (on, KYTY_NATIVE_FP16=0 turns it off) selects the codegen.
 		const bool  fp16_gate  = Common::Experiments::Enabled(Common::Experiments::NativeFp16);
-		const bool  fp16_ok    = supported_features12.shaderFloat16 == VK_TRUE;
+		bool        fp16_ok    = supported_features12.shaderFloat16 == VK_TRUE;
 		uint32_t    fp16_modes = 0;
 		if (fp16_ok) {
 			features12.shaderFloat16 = VK_TRUE;
@@ -866,12 +866,12 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics,
 			if (float_controls.shaderRoundingModeRTEFloat16) {
 				fp16_modes |= kNativeFp16RoundTiesEven;
 			}
-			// Guest needs RNE + denorm preserve; log (but still allow) when not guaranteed.
+			// Guest needs RNE + denorm preserve: devices that do not guarantee both keep the f32 codegen.
 			if ((fp16_modes & (kNativeFp16DenormPreserve | kNativeFp16RoundTiesEven)) !=
 			    (kNativeFp16DenormPreserve | kNativeFp16RoundTiesEven)) {
-				LOGF("WARNING: native FP16 without full float-controls support (modes=0x%x): "
-				     "f16 denorm/rounding may not match the guest\n",
+				LOGF("WARNING: no full float-controls support for f16 (modes=0x%x): native FP16 is off\n",
 				     fp16_modes);
+				fp16_ok = false;
 			}
 		}
 		g_shader_native_fp16_modes.store(fp16_modes, std::memory_order_relaxed);
