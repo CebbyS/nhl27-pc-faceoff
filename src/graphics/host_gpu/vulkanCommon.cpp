@@ -2,8 +2,12 @@
 
 #include "common/assert.h"
 #include "graphics/guest_gpu/gpu_defs.h"
+#include "graphics/host_gpu/hairLoopLimit.h"
 
 #include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
@@ -124,7 +128,29 @@ void RequireVulkanSuccess(vk::Result result, const char* operation) {
 	}
 }
 
+// KYTY_HAIR_LOOP_LIMIT=<passes> (default 1024, 0 = off): see hairLoopLimit.h.
+static std::vector<uint32_t> LimitHairLoop(std::span<const uint32_t> code) {
+	static const uint32_t old_limit = [] {
+		const char* value = std::getenv("KYTY_DBG_LOOP_CAP");
+		return value != nullptr ? static_cast<uint32_t>(std::strtoul(value, nullptr, 0)) : 0u;
+	}();
+	static const uint32_t new_limit = [] {
+		const char* value = std::getenv("KYTY_HAIR_LOOP_LIMIT");
+		return value != nullptr ? static_cast<uint32_t>(std::strtoul(value, nullptr, 0)) : 1024u;
+	}();
+	auto patched = HairLoopLimit::Patch(code, old_limit, new_limit);
+	if (!patched.empty()) {
+		std::printf("NHL27HAIRLOOP: loop limit %u -> %u\n", old_limit, new_limit);
+		std::fflush(stdout);
+	}
+	return patched;
+}
+
 vk::ShaderModule CompileSPV(std::span<const uint32_t> code, vk::Device device) {
+	const auto patched = LimitHairLoop(code);
+	if (!patched.empty()) {
+		code = patched;
+	}
 	vk::ShaderModuleCreateInfo create_info {};
 	create_info.codeSize    = code.size_bytes();
 	create_info.pCode       = code.data();
