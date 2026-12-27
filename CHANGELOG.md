@@ -4,7 +4,7 @@ Newest first. Download: [the release page](../../releases/latest).
 
 ## v0.70.2
 
-- 🔤 **Missing letters in menus: we found a cause and fixed it.** The game draws its letters into small sheets that exist
+- 🔤 **Missing letters in menus: one likely cause is fixed.** The game draws its letters into small sheets that exist
   only on the graphics card. When the video memory was full, the emulator threw some of these sheets away, and their
   letters were gone. The sheets now stay. In our test program, 40 of 120 sheets lost their letters before the fix, and
   none after it. We never saw the missing letters in the game on our own PC, so please tell us if you still see them.

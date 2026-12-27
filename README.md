@@ -83,7 +83,8 @@ Controls, troubleshooting and updates from old versions: [QUICKSTART.md](QUICKST
 - 🌐 **Online play (ALPHA)** through a community server, with live games on a moving rink. [How to play online](docs/online.md).
 - 👥 **Friends panel (F3, ALPHA)** in online games: friend requests, chat and challenges to Online Versus.
 
-> 🆕 **New in v0.70.2:** a fix for missing letters in menus and for a Franchise crash, more frames in scenes with a large
+> 🆕 **New in v0.70.2:** a fix for a likely cause of missing letters in menus, a fix for a Franchise
+> crash, more frames in scenes with a large
 > crowd, the **Simple ice** switch, and the Savegame Editor on the Mods tab. All changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## 💻 What you need
