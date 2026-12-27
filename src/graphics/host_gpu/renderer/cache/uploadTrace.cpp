@@ -26,6 +26,15 @@ std::unordered_map<uint64_t, Total>   g_totals;
 std::unordered_map<uint64_t, uint64_t> g_images; // key -> the host image of the last upload
 std::chrono::steady_clock::time_point g_start {};
 
+// KYTY_UPLOAD_TRACE=2 prints up to 400 images per window, small ones (letter sheets) included.
+size_t Rows() {
+	static const size_t rows = [] {
+		const char* v = std::getenv("KYTY_UPLOAD_TRACE");
+		return v != nullptr && v[0] == '2' ? size_t {400} : size_t {30};
+	}();
+	return rows;
+}
+
 void Print(double seconds) {
 	std::vector<const Total*> rows;
 	uint64_t                  bytes = 0;
@@ -38,7 +47,7 @@ void Print(double seconds) {
 	std::sort(rows.begin(), rows.end(), [](const Total* a, const Total* b) { return a->bytes > b->bytes; });
 	std::printf("NHL27UPLOAD win=%.2f images=%zu uploads=%llu mb=%.1f\n", seconds, rows.size(),
 	            static_cast<unsigned long long>(count), static_cast<double>(bytes) / 1048576.0);
-	for (size_t i = 0; i < rows.size() && i < 30; i++) {
+	for (size_t i = 0; i < rows.size() && i < Rows(); i++) {
 		const auto& t = *rows[i];
 		std::printf("NHL27UPLOAD   addr=0x%llx %ux%u lv=%u la=%u fmt=%u bind=%u n=%u mb=%.1f buffer=%u cpu=%u remade=%u by=%c size=%llu writer=%llu\n",
 		            static_cast<unsigned long long>(t.last.address), t.last.width, t.last.height, t.last.levels,
@@ -54,7 +63,7 @@ void Print(double seconds) {
 bool Enabled() {
 	static const bool enabled = [] {
 		const char* v = std::getenv("KYTY_UPLOAD_TRACE");
-		return v != nullptr && v[0] == '1';
+		return v != nullptr && (v[0] == '1' || v[0] == '2');
 	}();
 	return enabled;
 }

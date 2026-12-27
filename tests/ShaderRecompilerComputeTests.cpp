@@ -9899,6 +9899,10 @@ public:
             !TextureCacheTestAccess::Contains(texture_cache, inner_plane);
         // Run the deferred erases: the old owner's slot is free from here on.
         scheduler.Finish();
+        // The game unmaps the inner plane's memory: a plane left behind with a
+        // deleted owner stopped the emulator here (a player's report).
+        texture_cache.UnmapMemory(inner_depth.info.stencil.address,
+                                  inner_depth.info.stencil.size);
         auto next_depth = outer_depth;
         next_depth.info.stencil = inner_depth.info.stencil;
         const auto next_depth_id = texture_cache.FindImage(next_depth);
