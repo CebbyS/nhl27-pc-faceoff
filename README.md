@@ -51,7 +51,7 @@ Controls, troubleshooting and updates from old versions: [QUICKSTART.md](QUICKST
 <td align="center"><b>Controls:</b> keyboard, mouse buttons and controller</td>
 </tr>
 <tr>
-<td><img src="docs/shot_mods.png" alt="The Mods tab: Roster Editor by hilals and Live Editor by Friskky1"></td>
+<td><img src="docs/shot_mods.png" alt="The Mods tab: Roster Editor by hilals, Live Editor by Friskky1 and Savegame Editor by Bobic1983"></td>
 <td><img src="docs/shot_rink.png" alt="A sample live game on the moving rink, with the score and the stats"></td>
 </tr>
 <tr>
@@ -66,7 +66,7 @@ Controls, troubleshooting and updates from old versions: [QUICKSTART.md](QUICKST
   run at 60 too.
 - 🔍 **Three upscalers:** NVIDIA DLSS, Intel XeSS and the game's own FSR 2, with quality presets and sharpening.
 - 🧠 **DLSS 5** (experimental) on any GeForce RTX card. Use the file that Faceoff downloads, or your own.
-- 🎞 **Frame generation** (experimental): 2x on RTX 40, up to 4x on RTX 50.
+- 🎞 **Frame generation** (experimental): 2x on RTX 40, up to 4x on RTX 50 (or on RTX 40 with MFG Unlocker, not tested).
 - ⚡ **A quick start:** the game's first picture in about 8 seconds on our test PC.
 
 **Easy to use**
@@ -78,13 +78,13 @@ Controls, troubleshooting and updates from old versions: [QUICKSTART.md](QUICKST
 - 🧾 **Make a report:** one click puts the logs into a zip for a bug report. Faceoff uploads nothing.
 
 **Mods and online**
-- 🧩 **Mods tab:** Roster Editor by hilals and Live Editor by Friskky1. Faceoff gets them from their creators' own GitHub
+- 🧩 **Mods tab:** Roster Editor by hilals, Live Editor by Friskky1 and Savegame Editor by Bobic1983. Faceoff gets them from their creators' own GitHub
   pages. Puck Peak does not check them.
 - 🌐 **Online play (ALPHA)** through a community server, with live games on a moving rink. [How to play online](docs/online.md).
 - 👥 **Friends panel (F3, ALPHA)** in online games: friend requests, chat and challenges to Online Versus.
 
-> 🆕 **New in v0.70:** more frames on processors with up to 8 threads, the Mods tab, mouse buttons as keys, your own DLSS 5
-> file, a one-click fix for the Windows paging file, and a fix for the black Faceoff window. All changes: [CHANGELOG.md](CHANGELOG.md).
+> 🆕 **New in v0.70.2:** a fix for missing letters in menus and for a Franchise crash, more frames in scenes with a large
+> crowd, the **Simple ice** switch, and the Savegame Editor on the Mods tab. All changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## 💻 What you need
 
@@ -96,12 +96,12 @@ Controls, troubleshooting and updates from old versions: [QUICKSTART.md](QUICKST
 | **RAM** | 32 GB recommended, 16 GB at least (tight: close other large apps) |
 | **Graphics card** | A current driver. About 8-9 GB of video memory at 1440p; with 8 GB or less, use 1080p |
 | **Paging file** | Managed by Windows. A match needs about 28 GB of RAM and paging file together. **Fix it** on the Graphics tab sets this for you |
-| **Frame generation** | GeForce RTX 40 or 50 (3x and 4x: RTX 50), with hardware-accelerated GPU scheduling on in Windows |
+| **Frame generation** | GeForce RTX 40 or 50 (3x and 4x: RTX 50, or RTX 40 with MFG Unlocker), with hardware-accelerated GPU scheduling on in Windows |
 | **DLSS 5** | Any GeForce RTX card. The file (276 MB) downloads the first time you turn it on |
 
 Tested on a Ryzen 7 9800X3D, an RTX 5080 and 32 GB of RAM. We have not tried other graphics cards ourselves; 16 GB of RAM
-and 8 GB of video memory were tested with an imitation. For frame generation on RTX 20 and 30, the Graphics tab offers
-**MFG Unlocker**, a community tool. We have no such card, so it is not tested.
+and 8 GB of video memory were tested with an imitation. For frame generation on RTX 20 and 30, and for
+3x and 4x on RTX 40, the Graphics tab offers **MFG Unlocker**, a community tool. We have no such card, so it is not tested.
 
 ## Known issues
 
@@ -175,7 +175,8 @@ duy64 (KytyPS5-nhl and its NHL 27 fixes), nmzik, TheCruZ, Artyom Zabroda, superk
 
 hilals (the sparkle fix and packed game folders in v0.60.1), Luke-F-Harris (the replay crash fix in v0.70.0),
 wololo-wololo (roster uploads in v0.70.0), Jetsku (the lead for small processors in v0.70.0) and Nawid3333 (KytyPS5: the fix
-for AMD's shader compiler in v0.70.0). AnyPS5 (boykopovar) was used as a reference only; no code was copied from it.
+for AMD's shader compiler in v0.70.0). In v0.70.2: wololo-wololo (the Franchise crash fix), ENT3R-CZ (joined depth steps),
+Bobic1983 (Savegame Editor) and trigz514 (the settings of Simple ice). AnyPS5 (boykopovar) was used as a reference only; no code was copied from it.
 
 <details>
 <summary><b>NVIDIA and Intel SDKs, DLSS 5 and trademarks</b></summary>

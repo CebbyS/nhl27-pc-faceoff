@@ -2,6 +2,31 @@
 
 Newest first. Download: [the release page](../../releases/latest).
 
+## v0.70.2
+
+- 🔤 **Missing letters in menus: we found a cause and fixed it.** The game draws its letters into small sheets that exist
+  only on the graphics card. When the video memory was full, the emulator threw some of these sheets away, and their
+  letters were gone. The sheets now stay. In our test program, 40 of 120 sheets lost their letters before the fix, and
+  none after it. We never saw the missing letters in the game on our own PC, so please tell us if you still see them.
+  `KYTY_GC_KEEP_SMALL=0` turns this off.
+- 🛑 **A crash in Franchise Mode and at the end of a match should be gone** (by wololo-wololo). The game stopped with
+  `slotVector.h` in the log. A second stop, `depth target requires rediscovery`, is fixed too. Thanks to Bobic1983 for
+  the report and the test.
+- ⚡ **More frames in scenes with a large crowd.** The heaviest crowd scenes ran at 52 fps instead of 43 in our tests
+  (RTX 5080, two games each). `KYTY_NATIVE_FP16=0` turns this off.
+- 🐢 **Slow scenes at 5 fps are fixed.** After a scene change, the hair of the players could slow the game to 5 fps for up
+  to 10 seconds. The same scene now runs at 22-46 fps.
+- 🎞 **MFG Unlocker for RTX 40 cards too.** The Graphics tab now offers this free community tool by dashdogy on RTX 40
+  cards, for 3x and 4x frame generation. We have no RTX 40 card, so please tell us if it works.
+- 🧊 **Simple ice, for more fps.** A new switch on the Graphics tab (off by default). It turns off the reflections and the
+  player shadows on the ice. trigz514 measured about 18% more fps in heavy moments with it, on an RX 9070 and an
+  i5-10400F. Other PCs can gain less.
+- 🧩 **Savegame Editor on the Mods tab** (by Bobic1983). It edits players, contracts, coaches, rookies and teams in your
+  Franchise saves. It writes a new save folder and leaves your own save as it is. Keep a copy of your saves.
+- 🧪 **For testers:** `KYTY_DEPTH_MERGE=1` joins some drawing steps to save time on the graphics card (by ENT3R-CZ). It is
+  off by default.
+- The first start after this update takes longer, because the shaders are built again once.
+
 ## v0.70.1
 
 - 📋 **The lists on the Play tab open again.** With RivaTuner Statistics Server (MSI Afterburner) running, v0.70.0 opened
