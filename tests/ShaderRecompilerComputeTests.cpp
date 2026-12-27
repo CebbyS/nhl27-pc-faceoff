@@ -361,10 +361,11 @@ struct TextureCacheTestAccess {
 
   static void ConfigureGarbageCollection(TextureCache &cache,
                                          std::span<const ImageId> oldest,
-                                         uint64_t tick, uint64_t pressure) {
+                                         uint64_t tick, uint64_t pressure,
+                                         uint64_t critical = UINT64_MAX) {
     cache.m_trigger_gc_memory = 0;
     cache.m_pressure_gc_memory = pressure;
-    cache.m_critical_gc_memory = UINT64_MAX;
+    cache.m_critical_gc_memory = critical;
     cache.m_gc_tick = tick;
     std::vector<ImageId> live;
     cache.m_lru_cache = {};
@@ -11862,6 +11863,111 @@ public:
                                               sizeof(last));
       Require(name, "guest memory holds the image", first == written && last == written,
               "the download did not reach the first and the last texel");
+      context.UnmapMemory(base, allocation_size);
+      scheduler.Finish();
+    }
+    Require(name, "release",
+            Libs::LibKernel::Memory::KernelMunmap(base, allocation_size) == 0 &&
+                Libs::LibKernel::Memory::KernelReleaseDirectMemory(direct_offset,
+                                                                   allocation_size) == 0,
+            "allocation release failed");
+    std::printf("[gpu]     %-32s ok\n", name);
+  }
+
+  // Missing letters in menus: the game draws its letters with the card into 64 KiB sheets that guest memory
+  // never holds. The cleaner must keep such a sheet, also under critical memory pressure.
+  void CheckLetterSheetKept() {
+    constexpr const char *name = "LetterSheetKept";
+    constexpr uintptr_t base = 0x000000020a000000ull;
+    constexpr uint64_t allocation_size = 0x1000000;
+    constexpr uint64_t sheet_size = 0x10000;
+    // The first pass of the cleaner only touches the oldest pictures, so the hard second pass needs more of them.
+    constexpr uint32_t sheet_count = 120;
+    EnsureRuntimeContext();
+    int64_t direct_offset = -1;
+    void *mapped = reinterpret_cast<void *>(base);
+    Require(name, "direct mapping",
+            Libs::LibKernel::Memory::KernelAllocateDirectMemory(
+                0, Libs::LibKernel::Memory::KernelGetDirectMemorySize(), allocation_size, 0x10000,
+                0, &direct_offset) == 0 &&
+                Libs::LibKernel::Memory::KernelMapDirectMemory(&mapped, allocation_size, 0x3, 0x10,
+                                                              direct_offset, 0x10000) == 0 &&
+                mapped == reinterpret_cast<void *>(base),
+            "allocation failed");
+    std::memset(mapped, 0, allocation_size);
+    {
+      RenderContext context(m_runtime_context);
+      HW::Context registers{};
+      HW::UserConfig user_config{};
+      HW::Shader shaders{};
+      auto &scheduler = context.GetCommandScheduler();
+      scheduler.Begin(registers, user_config, shaders);
+      context.MapMemory(base, allocation_size);
+      auto &textures = context.GetTextureCache();
+      const auto make_desc = [&](uint64_t address) {
+        auto desc = MakeLinearDesc(address, sheet_size, vk::Format::eR8Uint,
+                                   Prospero::BufferFormat::k8UInt, Prospero::ImageType::kColor2D,
+                                   {256, 256, 1}, 1, 1, 1);
+        desc.info.tile_mode = Prospero::TileMode::kStandard64KB;
+        desc.info.UpdateSize();
+        return desc;
+      };
+      const auto draw = [&](ImageId id, u32 value) {
+        vk::ClearColorValue clear{};
+        clear.uint32[0] = value;
+        TextureCacheTestAccess::ClearImage(textures, scheduler.Current(), id,
+                                           {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+                                           vk::ClearValue{clear});
+      };
+      const auto drawn = [](uint32_t index) { return (0x41u + index % 26u) * 0x01010101u; };
+      constexpr uint64_t reused_address = base + sheet_count * sheet_size;
+      auto reused_desc = make_desc(reused_address);
+      const auto reused = textures.FindImage(reused_desc);
+      (void)textures.FindTexture(reused, reused_desc);
+      draw(reused, 0x42u);
+      std::vector<ImageId> oldest{reused};
+      std::vector<ImageId> sheets;
+      for (uint32_t index = 0; index < sheet_count; index++) {
+        auto desc = make_desc(base + index * sheet_size);
+        const auto id = textures.FindImage(desc);
+        (void)textures.FindTexture(id, desc);
+        draw(id, drawn(index) & 0xffu);
+        sheets.push_back(id);
+        oldest.push_back(id);
+      }
+      Require(name, "sheet layout",
+              textures.GetImage(sheets[0]).info.IsTiled() &&
+                  textures.GetImage(sheets[0]).info.data.size == sheet_size,
+              "the test sheet is not one tiled 64 KiB block");
+      // The game writes new data over the first picture: that one is of no more use.
+      textures.InvalidateMemory(reused_address, sheet_size);
+      TextureCacheTestAccess::ConfigureGarbageCollection(textures, oldest, 81, 0, 0);
+      textures.RunGarbageCollector();
+      Require(name, "overwritten picture", !TextureCacheTestAccess::Contains(textures, reused),
+              "the cleaner kept a picture that the game wrote over");
+      uint32_t freed = 0;
+      uint32_t lost = 0;
+      for (uint32_t index = 0; index < sheet_count; index++) {
+        freed += TextureCacheTestAccess::Contains(textures, sheets[index]) ? 0u : 1u;
+      }
+      // The next menu uses every sheet again, before the card has finished the work above.
+      std::vector<ImageId> again;
+      for (uint32_t index = 0; index < sheet_count; index++) {
+        auto desc = make_desc(base + index * sheet_size);
+        again.push_back(textures.FindImage(desc));
+        (void)textures.FindTexture(again.back(), desc);
+      }
+      for (uint32_t index = 0; index < sheet_count; index++) {
+        lost += ReadCachedTexel(name, context, again[index], {}, {4, 1, 1}) ==
+                        std::vector<u32>{drawn(index)}
+                    ? 0u
+                    : 1u;
+      }
+      std::printf("[gpu]     %s: %u of %u sheets freed, %u without their letters\n", name, freed,
+                  sheet_count, lost);
+      std::fflush(stdout);
+      Require(name, "letters under critical pressure", freed == 0 && lost == 0,
+              "the cleaner lost letters that only the card holds");
       context.UnmapMemory(base, allocation_size);
       scheduler.Finish();
     }
@@ -53626,6 +53732,11 @@ int main(int argc, char **argv) {
     vulkan.CheckImageEdgeWrites();
     return 0;
   }
+  if (argc == 2 && std::strcmp(argv[1], "--letter-sheet-only") == 0) {
+    VulkanHarness vulkan;
+    vulkan.CheckLetterSheetKept();
+    return 0;
+  }
   if (argc == 2 && std::strcmp(argv[1], "--large-download-only") == 0) {
     // Read when the buffer cache makes its reusable download buffer.
     _putenv_s("KYTY_DBG_DOWNLOAD_BUFFER_MB", "1");
@@ -53876,6 +53987,7 @@ int main(int argc, char **argv) {
   vulkan.CheckBdaSyncUploads();
   vulkan.CheckLargeSparseImageUpload();
   vulkan.CheckUnifiedTextureCacheFlow();
+  vulkan.CheckLetterSheetKept();
   vulkan.CheckSmallFormattedImageSync();
   vulkan.CheckUnifiedImageViewCache();
   vulkan.CheckImagelessPageInvalidation();

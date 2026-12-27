@@ -3475,6 +3475,21 @@ void TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
 	}
 }
 
+// The game draws its letters with the card into small sheets (256x256, 64 KiB) and keeps them for the whole session:
+// guest memory never holds them, and the game never draws a letter twice. A sheet that the cleaner frees comes back
+// from guest memory, and the letters drawn before are missing until the game closes. The cleaner reads a picture back
+// first only when it is under critical pressure, and a picture that is used again before that copy arrives is still
+// built from the old memory. Small card-written tiled pictures free next to nothing, so they stay.
+// KYTY_GC_KEEP_SMALL=0 turns this off; a number is the size limit in KiB (default 256).
+[[gnu::noinline]] static bool KeepSmallWritten(const Image& image) {
+	static const uint64_t limit = [] {
+		const char* value = std::getenv("KYTY_GC_KEEP_SMALL");
+		return (value != nullptr && value[0] >= '0' && value[0] <= '9' ? std::strtoull(value, nullptr, 10) : 256ull) << 10u;
+	}();
+	return image.info.data.size <= limit && image.info.IsTiled() && image.IsGpuModified() && !image.IsBufferModified() &&
+	       !image.IsDefinitelyCpuDirty();
+}
+
 void TextureCache::RunGarbageCollector() {
 	std::scoped_lock lock {m_lock};
 	const uint64_t   tick = m_gc_tick++;
@@ -3533,6 +3548,10 @@ void TextureCache::RunGarbageCollector() {
 			}
 			// An edge write means the guest reused the memory: the image is freed without a download.
 			EdgeHashCheck(*owner, false);
+			if (KeepSmallWritten(*owner)) {
+				TouchImage(*owner);
+				continue;
+			}
 			if (owner->IsGpuModified()) {
 				const bool safe = owner->SafeToDownload();
 				// Tiled downloads are costly: only under critical pressure.
